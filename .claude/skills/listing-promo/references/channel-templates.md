@@ -6,7 +6,7 @@
 [사무소 표기]
 🏢 {office.name} | 대표 공인중개사 {office.ceo}
 📍 {office.address}
-☎ {office.phone} / 📱 {office.mobile}
+☎ {office.phone}
 등록번호 {office.reg_no}
 매물번호 {id}
 ```
