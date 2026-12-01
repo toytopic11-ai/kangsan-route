@@ -1,0 +1,34 @@
+{
+  "id": "KS-2026-1201",
+  "type": "아파트",
+  "deal": "매매",
+  "price": 23500,
+  "deposit": null,
+  "monthly": null,
+  "address": "경북 포항시 북구 장성동",
+  "complex": "OO아파트",
+  "dong_floor": "중층 / 총 20층",
+  "area_supply_m2": 109.5,
+  "area_exclusive_m2": 84.97,
+  "land_m2": null,
+  "total_floors": 20,
+  "approval_date": "2012-06",
+  "direction": "남향 (거실 기준)",
+  "rooms": 3,
+  "baths": 2,
+  "move_in": "즉시 입주 가능",
+  "parking": "세대당 1.2대",
+  "maintenance_fee": {
+    "total": 180000,
+    "basis": "정액",
+    "items": {"일반관리비": 120000, "수도료": 20000, "난방비": 40000},
+    "note": "전기·가스 사용량에 따라 별도"
+  },
+  "highlights": [
+    "올수리 (2024년 주방·욕실)",
+    "초등학교 도보 5분",
+    "장성동 상권 인접"
+  ],
+  "photos": ["거실", "주방", "안방", "욕실", "단지 외경"],
+  "keyword_tags": ["장성동아파트", "포항아파트매매", "북구아파트"]
+}
