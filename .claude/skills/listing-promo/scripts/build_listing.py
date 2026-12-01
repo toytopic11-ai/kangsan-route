@@ -8,6 +8,8 @@
 가격 단위: 만원 (price / deposit / monthly)
 """
 import argparse
+import base64
+import mimetypes
 import html
 import json
 import sys
@@ -32,7 +34,6 @@ LISTING_REQUIRED = {
     "move_in": "입주가능일",
 }
 BUILDING_REQUIRED = {
-    "area_exclusive_m2": "전용면적(㎡)",
     "total_floors": "총 층수",
     "approval_date": "사용승인일",
     "direction": "방향",
@@ -118,6 +119,8 @@ def check(L, O):
     if is_land:
         rows.append(("토지면적(㎡)", not empty(L.get("land_m2")), ""))
     else:
+        area_ok = not empty(L.get("area_exclusive_m2")) or not empty(L.get("total_floor_m2"))
+        rows.append(("면적(전용 또는 건물 통매매 시 연면적, ㎡)", area_ok, ""))
         for k, label in BUILDING_REQUIRED.items():
             rows.append((label, not empty(L.get(k)), ""))
         if is_house:
@@ -141,17 +144,28 @@ def print_report(rows):
     return not missing
 
 
+def location_text(L):
+    """소재지 + 단지명. 단지명이 이미 동 이름을 포함하면(홍보용 제목 등) 주소만 표시."""
+    addr = str(L.get("address") or "").strip()
+    name = str(L.get("complex") or "").strip()
+    last = addr.split()[-1] if addr else ""
+    return addr if not name or (last and last in name) else f"{addr} {name}"
+
+
 def spec_rows(L):
     e = lambda v: "" if v is None else str(v)
     rows = [
-        ("소재지", " ".join(x for x in (e(L.get("address")), e(L.get("complex"))) if x)),
+        ("소재지", location_text(L)),
         ("종류/거래", f"{e(L.get('type'))} / {e(L.get('deal'))}"),
     ]
-    if L.get("land_m2"):
+    if L.get("land_m2") and not L.get("total_floor_m2"):
         rows.append(("토지면적", area_text(L["land_m2"])))
     if L.get("area_exclusive_m2"):
         sup = f" · 공급 {area_text(L['area_supply_m2'])}" if L.get("area_supply_m2") else ""
         rows.append(("면적", f"전용 {area_text(L['area_exclusive_m2'])}{sup}"))
+    if L.get("total_floor_m2"):
+        land = f" · 대지 {area_text(L['land_m2'])}" if L.get("land_m2") else ""
+        rows.append(("면적", f"연면적 {area_text(L['total_floor_m2'])}{land}"))
     if L.get("total_floors"):
         rows.append(("층", f"{e(L.get('dong_floor'))}".strip() or f"총 {L['total_floors']}층"))
     for k, label in (("approval_date", "사용승인"), ("direction", "방향")):
@@ -177,23 +191,48 @@ body{font-family:'Noto Sans KR',sans-serif;background:#fff;color:#111827}
 .price{font-weight:900;font-size:%(fs_p)spx;color:#ffd84d;margin-top:10px}
 .body{flex:1;min-height:0;overflow:hidden;padding:%(pad)spx;display:flex;flex-direction:column;gap:%(gap)spx}
 .hl{list-style:none;display:flex;flex-direction:column;gap:10px}
-.hl li{font-size:%(fs_h)spx;font-weight:700;padding-left:40px;position:relative}
+.hl li{font-size:calc(%(fs_h)spx * var(--k,1));font-weight:700;padding-left:40px;position:relative}
 .hl li:before{content:'✔';position:absolute;left:0;color:#1a6fdb}
-table{width:100%%;border-collapse:collapse;font-size:%(fs_s)spx}
+table{width:100%%;border-collapse:collapse;font-size:calc(%(fs_s)spx * var(--k,1))}
 td{border-bottom:1px solid #dde2ec;padding:7px 6px;vertical-align:top}
 td:first-child{color:#6b7280;width:24%%;white-space:nowrap}
 .foot{flex-shrink:0;background:#111827;color:#fff;padding:%(pad_f)spx %(pad)spx;font-size:%(fs_f)spx;line-height:1.6}
 .foot b{font-size:%(fs_s)spx}
 .id{float:right;color:#9ca3af}
+.hero{position:relative;flex-shrink:0;height:%(hero)spx;background:#1a6fdb center/cover no-repeat;color:#fff}
+.hero:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 30%%,rgba(0,0,0,.82) 100%%)}
+.hero .cap{position:absolute;left:%(pad)spx;right:%(pad)spx;bottom:%(pad_f)spx;z-index:1}
+.hero .title,.hero .price{text-shadow:0 2px 12px rgba(0,0,0,.55)}
+.hero .title{margin-top:12px}
 """
 
 SIZES = {
-    "square": dict(w=1080, h=1350, pad=52, pad_f=26, gap=22, fs_s=26, fs_t=58, fs_p=72, fs_h=34, fs_f=22),
-    "a4": dict(w=794, h=1123, pad=40, pad_f=20, gap=20, fs_s=17, fs_t=40, fs_p=50, fs_h=23, fs_f=14),
+    "square": dict(hero=560, w=1080, h=1350, pad=52, pad_f=26, gap=22, fs_s=26, fs_t=58, fs_p=72, fs_h=34, fs_f=22),
+    "a4": dict(hero=400, w=794, h=1123, pad=40, pad_f=20, gap=20, fs_s=17, fs_t=40, fs_p=50, fs_h=23, fs_f=14),
 }
 
 
-def render(L, O, size):
+def photo_src(photo):
+    """대표사진: 로컬 파일은 data URI로 내장(HTML 단독 공유 가능), URL은 그대로 사용."""
+    if not photo:
+        return None
+    photo = str(photo)
+    if photo.startswith(("http://", "https://", "data:")):
+        return photo
+    p = Path(photo).expanduser()
+    if not p.is_file():
+        print(f"⚠️ 대표사진 파일을 찾을 수 없어 사진 없이 만듭니다: {p}")
+        return None
+    mime = mimetypes.guess_type(p.name)[0] or "image/jpeg"
+    return f"data:{mime};base64," + base64.b64encode(p.read_bytes()).decode()
+
+
+FIT_JS = """<script>(function(){function fit(){var b=document.querySelector('.body'),k=1,r=document.documentElement;
+r.style.setProperty('--k',1);while(b.scrollHeight>b.clientHeight+1&&k>0.62){k-=0.03;r.style.setProperty('--k',k);}}
+fit();if(document.fonts)document.fonts.ready.then(fit);})();</script>"""
+
+
+def render(L, O, size, photo=None):
     s = SIZES[size]
     esc = html.escape
     region = " ".join(str(L.get("address", "")).split()[-1:])  # 마지막 행정동
@@ -204,15 +243,19 @@ def render(L, O, size):
             f"{esc(O['address'])} · ☎ {esc(O['phone'])}"
             + (f" / {esc(O['mobile'])}" if not empty(O.get('mobile')) else "")
             + f"<br>등록번호 {esc(O['reg_no'])}")
+    cap = (f"<span class=\"badge\">{esc(L.get('deal', ''))} · {esc(L.get('type', ''))}</span>"
+           f"<div class=\"title\">{esc(L.get('complex') or title)}</div>"
+           f"<div class=\"price\">{esc(price_text(L))}</div>")
+    src = photo_src(photo or L.get("cover_photo"))
+    head = (f'<div class="hero" style="background-image:url(\'{esc(src)}\')"><div class="cap">{cap}</div></div>'
+            if src else f'<div class="top">{cap}</div>')
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <title>{esc(title)} 매물안내</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@900&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
 <style>{CSS % s}</style></head><body><div class="card">
-<div class="top"><span class="badge">{esc(L.get('deal', ''))} · {esc(L.get('type', ''))}</span>
-<div class="title">{esc(L.get('complex') or title)}</div>
-<div class="price">{esc(price_text(L))}</div></div>
+{head}
 <div class="body"><ul class="hl">{hl}</ul><table>{rows}</table></div>
-<div class="foot">{foot}</div></div></body></html>"""
+<div class="foot">{foot}</div></div>{FIT_JS}</body></html>"""
 
 
 NODE_SHOT = """
@@ -250,6 +293,7 @@ def main():
     ap.add_argument("--check", action="store_true", help="검증만 수행")
     ap.add_argument("--out", help="카드 출력 폴더")
     ap.add_argument("--png", action="store_true", help="PNG도 렌더링(Playwright)")
+    ap.add_argument("--photo", help="대표사진 경로 또는 URL (listing.json의 cover_photo보다 우선)")
     ap.add_argument("--force", action="store_true", help="누락이 있어도 카드 생성(초안용)")
     a = ap.parse_args()
 
@@ -273,7 +317,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     for size in SIZES:
         hp = out / f"card_{size}.html"
-        hp.write_text(render(L, O, size), encoding="utf-8")
+        hp.write_text(render(L, O, size, a.photo), encoding="utf-8")
         print(f"생성: {hp}")
         if a.png:
             pp = hp.with_suffix(".png")
