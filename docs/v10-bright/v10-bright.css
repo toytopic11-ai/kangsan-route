@@ -1,0 +1,128 @@
+
+/* ========================================================================
+ * v10 BRIGHT THEME — 밝은 배경 + 네이비·퍼플 헤더 + 바이올렛 포인트
+ * (레퍼런스: 자재관리 대시보드 스타일) · 이 블록이 위의 v9 토큰을 덮어씀
+ * ====================================================================== */
+:root, [data-theme="light"] {
+  --bg: #F3F4F8; --bg-2: #FFFFFF;
+  --surface: #FFFFFF; --surface-2: #F6F5FB; --surface-3: #ECEAF5;
+  --text: #1E2235; --text-dim: #5B6175; --text-faint: #8A90A2;
+  --primary: #6C4CF5; --primary-foreground: #FFFFFF; --lime: #6C4CF5;
+  --violet: #7C5CFF; --coral: #EF5A6F; --cyan: #2F7BF5; --blue: #8B6CFF;
+  --success: #3FA96B; --warning: #F2B33D; --danger: #E5484D;
+  --border: #E6E7EF; --border-soft: #EEEFF5;
+  --glass-top: #FFFFFF; --glass-bottom: #FFFFFF;
+  --primary-soft: #EFEBFF; --primary-glow: rgba(108,76,245,.25);
+  --success-soft: #E7F6EE; --warning-soft: #FEF4E1; --danger-soft: #FDECEE;
+  --cyan-soft: #E8F1FE; --blue-soft: #F0ECFF;
+  --admin-1: #6C4CF5; --admin-2: #EF5A6F; --admin-3: #2F7BF5;
+  --tag-bid: #F2B33D; --tag-sale: #6C4CF5; --tag-rent: #2F7BF5; --tag-contract: #3FA96B; --tag-trade: #EF5A6F; --tag-new: #2F7BF5;
+  --shadow-card: 0 1px 2px rgba(20,24,52,.04), 0 6px 16px rgba(20,24,52,.05);
+  --header-grad: linear-gradient(100deg, #17123D 0%, #24196A 45%, #4A2BA8 80%, #6A3FD0 100%);
+  --overlay: rgba(20,18,50,.45); --radius: 14px;
+}
+[data-theme="dark"] {
+  --bg: #15132B; --bg-2: #1B1838;
+  --surface: #211E42; --surface-2: #2A2652; --surface-3: #35305F;
+  --text: #F1EFFF; --text-dim: #B9B4DA; --text-faint: #8C87B3;
+  --primary: #9A82FF; --primary-foreground: #FFFFFF; --lime: #7C5CFF;
+  --violet: #9A82FF; --coral: #FF7A8C; --cyan: #5C9DFF; --blue: #A993FF;
+  --success: #5BD08A; --warning: #FFC65A; --danger: #FF6B70;
+  --border: rgba(255,255,255,.09); --border-soft: rgba(255,255,255,.06);
+  --glass-top: rgba(255,255,255,.03); --glass-bottom: rgba(255,255,255,.01);
+  --primary-soft: rgba(154,130,255,.16); --primary-glow: rgba(154,130,255,.3);
+  --success-soft: rgba(91,208,138,.14); --warning-soft: rgba(255,198,90,.14); --danger-soft: rgba(255,107,112,.14);
+  --cyan-soft: rgba(92,157,255,.14); --blue-soft: rgba(169,147,255,.14);
+  --admin-1: #9A82FF; --admin-2: #FF7A8C; --admin-3: #5C9DFF;
+  --tag-sale: #9A82FF; --tag-rent: #5C9DFF; --tag-trade: #FF7A8C; --tag-new: #5C9DFF;
+  --shadow-card: 0 6px 18px rgba(0,0,0,.25);
+  --header-grad: linear-gradient(100deg, #100C2E 0%, #1E1660 50%, #3F2499 100%);
+  --overlay: rgba(0,0,0,.6); --radius: 14px;
+}
+
+/* ---------- 글씨체: Pretendard 하나로 통일 (숫자도 산세리프 + 고정폭 숫자) ---------- */
+html, body { font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif; letter-spacing: -0.01em; }
+body *:not(code):not(kbd):not(pre) { font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif !important; }
+.mono, .kpi-value, .app-stat-value, .lstat-value, .yt-stat-value, .v9-total, .v9-gauge-number, .v9-yt-subs strong,
+.v9-team-stats strong, .v9-progress-ring > div, .planner-time, .planner-badge { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+/* ---------- 카드: 흰 배경 + 얇은 테두리 + 부드러운 그림자 ---------- */
+.v9-total-card, .v9-kpi-panel, .card, .app-card, .chart-card, .todo-col, .yt-card, .ext-card, .lstat, .login-card,
+.app-tile, .link-card, .sns-pill {
+  background: var(--surface) !important; border: 1px solid var(--border) !important;
+  border-radius: 14px !important; box-shadow: var(--shadow-card) !important;
+}
+.app-tile:hover, .link-card:hover, .sns-pill:hover, .ext-card:hover, .app-card:hover { border-color: var(--primary) !important; box-shadow: 0 8px 22px var(--primary-glow) !important; }
+
+/* ---------- 상단 바: 네이비 → 퍼플 그라데이션 띠 ---------- */
+.topbar { background: var(--header-grad) !important; border-bottom: 0 !important; color: #fff; border-radius: 0 0 18px 18px; padding: 0 22px; margin: 0 -32px 26px; box-shadow: 0 8px 24px rgba(36,25,106,.25); }
+.topbar, .topbar .v9-breadcrumb, .topbar .v9-breadcrumb strong, .topbar .user-chip, .topbar .v9-weather-chip, .topbar .status-pill, .topbar .icon-btn, .topbar button { color: #fff !important; }
+.topbar .v9-search { background: rgba(255,255,255,.12) !important; border: 1px solid rgba(255,255,255,.22) !important; color: rgba(255,255,255,.85) !important; border-radius: 10px; }
+.topbar .v9-search kbd { border-color: rgba(255,255,255,.3); }
+.topbar .icon-btn { background: rgba(255,255,255,.12) !important; border: 1px solid rgba(255,255,255,.2) !important; }
+.topbar .v9-add-todo { background: #fff !important; color: #2A1D7A !important; font-weight: 700; }
+.topbar .user-avatar { background: rgba(255,255,255,.2); color: #fff; }
+.topbar .status-pill .status-dot { background: #7CF0B0; }
+.topbar .status-pill.caution .status-dot { background: var(--warning); }
+
+/* ---------- 사이드바: 흰 배경 + 바이올렛 활성 pill ---------- */
+.v9-sidebar, .v9-mobile-sheet { background: var(--bg-2); border-right: 1px solid var(--border); }
+.v9-nav-item { color: var(--text-dim); font-size: 13px; }
+.v9-nav-item:hover { background: var(--surface-2); color: var(--text); }
+.v9-nav-item.active { background: var(--primary) !important; color: #fff !important; box-shadow: 0 6px 14px var(--primary-glow); }
+.v9-logo, .brand-logo { background: var(--header-grad) !important; color: #fff !important; }
+.v9-sidebar-bottom { background: var(--primary-soft); border-color: transparent; }
+
+/* ---------- 섹션 제목: 번호 원형 배지 (1, 2, 3 …) ---------- */
+.v9-main { counter-reset: kcard; }
+.section-title { font-size: 16px; font-weight: 700; color: var(--text); }
+.section-head .section-title::before {
+  display: inline-grid !important; place-items: center; counter-increment: kcard; content: counter(kcard);
+  width: 24px; height: 24px; border-radius: 50%; background: var(--primary); color: #fff;
+  font-size: 12px; font-weight: 700; flex-shrink: 0;
+}
+.v9-section-icon { display: none; }
+.v9-section-subtitle, .chart-sub { color: var(--text-faint); font-size: 11.5px; }
+.chart-title, .v9-card-heading { font-size: 15px; font-weight: 700; color: var(--text); }
+.chart-title svg, .v9-card-heading svg { color: var(--primary); }
+
+/* ---------- 숫자·라벨 크기: 가독성 위주로 키움 ---------- */
+.kpi-label, .app-stat-label, .v9-kpi-sub-label, .lstat-label, .yt-stat-label { font-size: 12px; color: var(--text-dim); font-weight: 600; }
+.kpi-value { color: var(--text); font-weight: 800; }
+.kpi:nth-child(5n+1) .kpi-value { color: #6C4CF5; }
+.kpi:nth-child(5n+2) .kpi-value { color: #EF5A6F; }
+.kpi:nth-child(5n+3) .kpi-value { color: #2F7BF5; }
+.kpi:nth-child(5n+4) .kpi-value { color: #E09A1A; }
+.kpi:nth-child(5n+5) .kpi-value { color: #3FA96B; }
+[data-theme="dark"] .kpi .kpi-value { filter: brightness(1.25); }
+.app-stat-value { font-weight: 800; color: var(--primary); }
+.app-name, .todo-admin-name, .yt-name { font-weight: 700; font-size: 14px; }
+.app-changes-title, .app-change, .app-change-time, .app-change-kind, .app-change-val { font-size: 11px; }
+.v9-total { font-weight: 800; color: var(--text); }
+.v9-total-sub, .v9-total-legend small, .v9-total-legend > div { font-size: 12px; }
+.v9-page-title h1 { font-weight: 800; font-size: 26px; }
+.v9-page-title p, .v9-live { font-size: 12px; }
+
+/* 세그먼트 바 / 게이지 / 링: 바이올렛·코랄·블루 */
+.tone-lime { background: #6C4CF5; } .tone-cyan { background: #EF5A6F; } .tone-blue { background: #2F7BF5; }
+.v9-segment-bar { border-radius: 999px; background: var(--surface-3); }
+.v9-gauge { color: #6C4CF5; } .v9-gauge.blue { color: #EF5A6F; }
+.v9-gauge.blue .v9-gauge-caption strong { color: #EF5A6F; }
+.v9-ring-track { stroke: var(--surface-3); }
+
+/* 태그 칩·버튼 */
+.listing-tag[class*="tag-"] { font-weight: 700; font-size: 11px; }
+.v9-add-todo, .login-btn, .ext-btn { background: var(--primary) !important; color: #fff !important; border-radius: 10px !important; font-weight: 700; }
+.planner-badge.today { background: var(--primary); color: #fff; }
+.todo-tag { background: var(--primary-soft); color: var(--primary); font-size: 10px; }
+.v9-online { font-size: 10px; }
+.v9-title-dot { background: var(--primary); }
+.yt-logo { background: #FDECEE; color: #E5484D; }
+
+/* 리스트 hover */
+.listing-item:hover, .notice-item:hover, .news-item:hover, .news-list > a:hover, .planner-item:hover, .todo-item:hover { background: var(--surface-2); }
+.footer { color: var(--text-faint); }
+
+@media (max-width: 1250px) { .topbar { margin: 0 -22px 22px; } }
+@media (max-width: 1024px) { .topbar { margin: 0 -24px 22px; } }
+@media (max-width: 640px)  { .topbar { margin: 0 -16px 20px; border-radius: 0 0 14px 14px; } }
