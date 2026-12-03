@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.5/build/mp4-muxer.js"></script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Brush+Script&family=Nanum+Pen+Script&family=Hi+Melody&family=Gaegu&family=Gamja+Flower&family=East+Sea+Dokdo&family=Dokdo&family=Yeon+Sung&family=Song+Myung&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Brush+Script&family=Nanum+Pen+Script&family=Hi+Melody&family=Gaegu&family=Gamja+Flower&family=East+Sea+Dokdo&family=Dokdo&family=Yeon+Sung&family=Song+Myung&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Kirang+Haerang&family=Black+And+White+Picture&family=Single+Day&family=Poor+Story&family=Cute+Font&family=Stylish&family=Grandiflora+One&family=Dongle&display=swap">
 <style>
 /* Layout: 작업대(조정판) + 고정 미리보기 화면. 어두운 편집실 한 가지 톤으로 고정. */
 :root{
@@ -190,13 +190,15 @@ footer{color:var(--muted);font-size:12px;text-align:center}
         <div class="seg" id="libFeelSeg" role="group" aria-label="느낌"></div>
         <div class="row">
           <label class="f">상태
-            <select id="libStatus"><option value="unused">아직 안 만든 글</option><option value="used">이미 만든 글</option><option value="all">전체</option></select>
+            <select id="libStatus"><option value="unused">창고 (아직 안 쓴 글)</option><option value="used">사용한 글 기록</option><option value="all">전체</option></select>
           </label>
           <label class="f">검색 <input type="text" id="libSearch" placeholder="단어·저자·작품명"></label>
         </div>
         <div class="tabs">
           <button class="btn small" id="libPick" type="button">오늘의 글 뽑기</button>
           <label class="check"><input type="checkbox" id="libAutoScene" checked> 글을 고르면 어울리는 장면도 자동 선택</label>
+          <label class="check"><input type="checkbox" id="libAutoRemove" checked> 고른 글은 창고에서 자동 삭제 (사용한 글 기록으로 이동)</label>
+          <button class="btn small" id="libUndo" type="button" hidden>방금 고른 글 창고로 되돌리기</button>
         </div>
         <div class="lib-list" id="libList"></div>
 
@@ -309,6 +311,13 @@ footer{color:var(--muted);font-size:12px;text-align:center}
           </div>
           <p class="status" id="candMsg" style="text-align:left;min-height:0"></p>
           <p class="hint">영상 모델: <b>Gemini Omni 1.2</b> (최신 · 영상 1편 약 800~1,000원)</p>
+          <label class="f">사람·사물 움직임
+            <div class="seg" id="moLevelSeg" role="group" aria-label="움직임 정도">
+              <button type="button" data-v="calm" aria-pressed="false">잔잔하게</button>
+              <button type="button" data-v="normal" aria-pressed="false">보통</button>
+              <button type="button" data-v="lively" aria-pressed="true">생동감 있게</button>
+            </div>
+          </label>
           <div class="tabs">
             <button class="btn small" id="genVid" type="button">② 고른 사진을 움직이는 영상으로 (Omni 1.2, 1~3분)</button>
           </div>
@@ -351,7 +360,7 @@ footer{color:var(--muted);font-size:12px;text-align:center}
       </div>
 
       <div class="panel" id="p-font">
-        <h2><span><span class="step">4</span>글씨체</span><small>10가지 손글씨·붓글씨</small></h2>
+        <h2><span><span class="step">4</span>글씨체</span><small>18가지 손글씨·붓글씨</small></h2>
         <div class="fonts" id="fonts"></div>
         <div class="slider"><span>글씨 크기</span><input type="range" id="size" min="0.6" max="1.5" step="0.01" value="1"><output id="sizeo">100%</output></div>
         <div class="slider"><span>저자 크기</span><input type="range" id="asize" min="0.6" max="1.6" step="0.01" value="1"><output id="asizeo">100%</output></div>
@@ -441,6 +450,14 @@ const FONTS = [
   {f:"Yeon Sung", n:"연성체", k:0.95},
   {f:"Song Myung", n:"송명 붓명조", k:0.9},
   {f:"Gowun Batang", n:"고운 바탕", k:0.86},
+  {f:"Kirang Haerang", n:"기랑해랑 붓펜", k:1.05},
+  {f:"Black And White Picture", n:"흑백사진 거친붓", k:0.95},
+  {f:"Single Day", n:"싱글데이 손글씨", k:0.95},
+  {f:"Poor Story", n:"푸어스토리 손글씨", k:0.95},
+  {f:"Cute Font", n:"귀여운 손글씨", k:1.2},
+  {f:"Stylish", n:"스타일리시 붓", k:0.97},
+  {f:"Grandiflora One", n:"그랜디플로라 캘리", k:0.8},
+  {f:"Dongle", n:"동글 손글씨", k:1.3},
 ];
 const AUTHOR_FONT = "Gowun Batang";
 
@@ -460,8 +477,16 @@ function varyImageText(){ const sc = sceneOf(S.scene); return ` Variation for th
 function varyMotionText(){ return ` Camera: ${pick(VARY.motion)}.`; }
 // 레퍼런스(감성 글귀 릴스) 화면을 분석해 고정한 스타일 규칙
 const COMMON = "STYLE LOCK, match this exact look: a quiet Korean 'good words' quote reel background photo. Bright, airy, softly overexposed photograph with low contrast and gently desaturated pastel colors (muted peach, dusty blue, fog gray, pale cream). The entire upper half of the frame is plain, smooth sky, mist or softly blurred background with no objects, no birds, no visible sun disk and no busy detail, so handwritten text can sit on it. The subject is small, in the lower 35% of the frame, seen from behind or in silhouette with faces not visible, standing still or walking slowly. Real-world location, eye-level wide shot, 35mm lens, soft diffused natural light, faint film grain, like a calm editorial lifestyle photo by a professional photographer. Photorealistic, ultra-detailed and crisp, natural human proportions and posture, clean gradients in the sky without banding, professional color science, high dynamic range. Absolutely no text, letters, captions, logos, watermarks, borders or frames.";
-const MOTION_SUFFIX = "Locked-off tripod camera: no pan, no zoom, no cuts. Calm, slow, realistic motion only.";
-const VEO_LOCK = "Animate this exact photograph as one continuous 8-second shot. Keep the composition, framing, colors, lighting, location and every person exactly as in the image; nobody turns toward the camera and faces stay hidden; no new people or objects appear. Only subtle natural motion: ";
+const MOTION_SUFFIX = "Smooth, slow cinematic camera; no cuts, no camera shake.";
+const VEO_LOCK = "Bring this exact photograph to life as one continuous 8-second shot. Keep the same location, colors, lighting and people; faces stay hidden, nobody turns toward the camera, and no text appears. ";
+// 움직임 정도: 잔잔하게 / 보통 / 생동감 있게
+function motionLevelText(){
+  const sc = sceneOf(S.scene);
+  const ppl = sc.people ? "the people move naturally and continuously: they walk slowly through the scene, or if seated or standing they shift gently, with hair, clothes and hands moving in the breeze; " : "";
+  if (S.moLevel === "calm") return "Motion: subtle and gentle. ";
+  if (S.moLevel === "normal") return "Motion: clearly visible, natural and continuous through the whole shot; " + ppl + "trees, leaves and grass sway softly, clouds drift. ";
+  return "Motion: rich, lively and continuous from the first to the last frame; " + ppl + "trees, leaves, grass and flowers sway noticeably in the wind, clouds drift visibly across the sky, water flows and ripples, light shimmers and changes softly. ";
+}
 const VEO_NEG = "text, letters, subtitles, captions, watermark, logo, camera pan, zoom, camera shake, cuts, scene change, new people appearing, people turning to the camera, close-up faces, saturated colors, cartoon, CGI look, distorted bodies, fast motion";
 const IMG_MODELS = ["gemini-3.1-flash-image","gemini-3-pro-image","gemini-2.5-flash-image","imagen-4.0-generate-001"];
 const IMG_MODELS_BEST = ["gemini-3-pro-image","nano-banana-pro-preview","gemini-3.1-flash-image","gemini-2.5-flash-image"];
@@ -623,9 +648,9 @@ const MUSIC = {
 
 /* ---------------- 상태 ---------------- */
 const S = {text:SAMPLES[0].t, author:SAMPLES[0].a, source:SAMPLES[0].s, brand:"강산부동산", libCat:"all", libFeel:"all",
-  scene:"beach", vary:true, recent:[], bgSigs:[], bloom:.18, imgQ:"best", font:FONTS[0].f, anim:"write", motion:"in", grade:"scene", haze:.38, grain:.07, ink:"auto",
+  scene:"beach", moLevel:"lively", vary:true, recent:[], bgSigs:[], bloom:.18, imgQ:"best", font:FONTS[0].f, anim:"write", motion:"in", grade:"scene", haze:.38, grain:.07, ink:"auto",
   size:1, asize:1, lh:1, pos:"top", focusY:.6, ratio:"9:16", dur:10, music:"auto", vol:.7, fadeOut:false, q:1, bg:"ai"};
-const SAVE_KEYS = ["vary","recent","bgSigs","lastMotion","fSeason","fFeel","veo","bloom","imgQ","text","author","source","brand","scene","font","anim","motion","grade","haze","grain","ink","size","asize","lh","pos","ratio","dur","music","vol","fadeOut","q"];
+const SAVE_KEYS = ["moLevel","vary","recent","bgSigs","lastMotion","fSeason","fFeel","veo","bloom","imgQ","text","author","source","brand","scene","font","anim","motion","grade","haze","grain","ink","size","asize","lh","pos","ratio","dur","music","vol","fadeOut","q"];
 try { const saved = JSON.parse(localStorage.getItem("gyv-state") || "null"); if (saved) for (const k of SAVE_KEYS) if (k in saved) S[k] = saved[k]; } catch(e) {}
 let saveT = 0;
 function persist(){ clearTimeout(saveT); saveT = setTimeout(() => { try { const o = {}; SAVE_KEYS.forEach(k => o[k] = S[k]); localStorage.setItem("gyv-state", JSON.stringify(o)); } catch(e) {} }, 400); }
@@ -1303,7 +1328,7 @@ async function genVideo(){
   const b = $("#genVid"), b2 = $("#genVid2"); b.disabled = b2.disabled = true; let timer = 0;
   try {
     if (!aiImage){ aiMsg("먼저 ① 후보 사진을 만들거나 '내 사진·영상'에서 사진을 올려 주세요.", "err"); return; }
-    const prompt = VEO_LOCK + $("#vidPrompt").value + (S.vary ? varyMotionText() : "") + ` Vertical ${vidAspect()} framing, about 8 seconds, no audio needed.`;
+    const prompt = VEO_LOCK + motionLevelText() + "Scene motion: " + $("#vidPrompt").value + (S.vary ? varyMotionText() : "") + ` Realistic physics, smooth motion, no sudden changes. ${vidAspect() === "9:16" ? "Vertical 9:16" : "Horizontal 16:9"} framing, about 8 seconds, no audio needed.`;
     const t0 = Date.now(); const tick = () => { const sec = Math.round((Date.now() - t0) / 1000); aiMsg(`AI가 고른 사진을 그대로 움직이는 중… ${sec}초 경과 (1~3분, 창을 닫지 마세요)`); setStatus(`AI 영상 생성 중… ${sec}초`); };
     tick(); timer = setInterval(tick, 1000);
     let blob = null, used = "", last = null;
@@ -1413,6 +1438,7 @@ bindSeg($("#inkSeg"), "ink", () => { lineCache.clear(); refresh(); });
 bindSeg($("#posSeg"), "pos", () => { sampleInk(); refresh(); });
 bindSeg($("#qSeg"), "q");
 bindSeg($("#imgQSeg"), "imgQ");
+bindSeg($("#moLevelSeg"), "moLevel");
 bindSeg($("#bgTabs"), "bg", () => showBgTab(true));
 function showBgTab(user){ ["ai","upload","scene"].forEach(k => $("#tab-" + k).hidden = S.bg !== k); if (user && S.bg === "scene"){ stop(); src = {type:"scene"}; buildBase(); refresh(); } }
 
@@ -1493,7 +1519,7 @@ function libFiltered(){
 function renderLib(){
   const list = libFiltered(), box = $("#libList"); box.innerHTML = "";
   const used = LIB.filter(x => x.used).length;
-  $("#libCount").textContent = `전체 ${LIB.length}개 · 만든 글 ${used}개 · 표시 ${list.length}개`;
+  $("#libCount").textContent = `창고 ${LIB.length - used}개 · 사용한 글 ${used}개`;
   if (!list.length){ const d = document.createElement("div"); d.className = "lib-empty"; d.textContent = LIB.length ? "조건에 맞는 글이 없어요. 필터를 바꾸거나 AI 추천·직접 추가로 글을 채워 보세요." : "아직 글이 없어요. 아래 'AI로 글감 추천받기'나 '직접 추가하기'로 시작하세요."; box.appendChild(d); return; }
   list.slice(0, 80).forEach(x => {
     const el = document.createElement("div"); el.className = "lib-item" + (x.used ? " used" : "");
@@ -1504,29 +1530,34 @@ function renderLib(){
     badge(CAT_LABEL[x.c] || "좋은 글"); if (x.f) badge(x.f);
     if (x.unverified) badge("출처 확인 필요", "warn"); else if (x.ai) badge("AI 추천");
     if (x.ex) badge("예시");
-    if (x.used) badge(`${fmtDate(x.used)} 제작${x.uses > 1 ? ` · ${x.uses}회` : ""}`, "used");
+    if (x.used) badge(x.uses > 0 ? `${fmtDate(x.used)} 제작${x.uses > 1 ? ` · ${x.uses}회` : ""}` : `${fmtDate(x.used)} 고름`, "used");
     const use = document.createElement("button"); use.type = "button"; use.className = "btn small"; use.textContent = "이 글로 만들기"; use.onclick = () => loadItem(x); acts.appendChild(use);
-    const del = document.createElement("button"); del.type = "button"; del.className = "btn small"; del.textContent = "삭제";
+    if (x.used){ const back = document.createElement("button"); back.type = "button"; back.className = "btn small"; back.textContent = "창고로 되돌리기"; back.onclick = () => { x.used = null; x.uses = 0; saveLib(); renderLib(); checkDup(); }; acts.appendChild(back); }
+    const del = document.createElement("button"); del.type = "button"; del.className = "btn small"; del.textContent = x.used ? "기록 완전 삭제" : "삭제";
     del.onclick = () => { if (del.dataset.armed){ LIB = LIB.filter(y => y.id !== x.id); saveLib(); renderLib(); } else { del.dataset.armed = "1"; del.textContent = "한 번 더 누르면 삭제"; setTimeout(() => { if (del.isConnected){ delete del.dataset.armed; del.textContent = "삭제"; } }, 3000); } };
     acts.appendChild(del); el.appendChild(acts); box.appendChild(el);
   });
 }
+let lastPicked = null;
 function loadItem(x){
+  const wasUsed = x.uses > 0, firstPick = !x.used;
   stop(); S.text = $("#fit57").checked ? fitLines(x.t) : x.t; S.author = x.a; S.source = x.s; syncInputs(); persist();
+  if ($("#libAutoRemove").checked && firstPick){ x.used = Date.now(); x.uses = x.uses || 0; lastPicked = x; saveLib(); renderLib(); $("#libUndo").hidden = false; }
   if ($("#libAutoScene").checked) suggestScene(true);
   fontsReady().then(() => refresh(true)); checkDup();
   const top = document.querySelector(".stage"); if (top && window.innerWidth < 960) top.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
-  if (x.used) setStatus(`이 글은 ${fmtDate(x.used)}에 이미 영상으로 만들었어요. 다른 장면으로 새 버전을 만들 수는 있어요.`, "err");
-  else setStatus("글을 넣었어요. 미리보기로 확인해 보세요.", "ok");
+  if (wasUsed) setStatus(`이 글은 ${fmtDate(x.used)}에 이미 영상으로 만들었어요. 다른 장면으로 새 버전을 만들 수는 있어요.`, "err");
+  else setStatus("글을 넣었어요." + (lastPicked === x ? " 창고에서는 자동 삭제했어요 (되돌리기 가능)." : "") + " 미리보기로 확인해 보세요.", "ok");
 }
 function checkDup(){ const it = findItem(S.text); const n = $("#dupNote");
-  if (it && it.used){ n.textContent = `⚠ 이미 ${fmtDate(it.used)}에 만든 글이에요 (${it.uses || 1}회).`; n.className = "status err"; }
+  if (it && it.used && it.uses > 0){ n.textContent = `⚠ 이미 ${fmtDate(it.used)}에 만든 글이에요 (${it.uses}회).`; n.className = "status err"; }
   else { n.textContent = ""; n.className = "status"; } }
 function markUsed(){ rememberMade(); const r = addItem({t:S.text, a:S.author, s:S.source, c:"좋은글"}); const it = r.item; if (!it) return;
   it.used = Date.now(); it.uses = (it.uses || 0) + 1; if (!it.a && S.author) it.a = S.author; if (!it.s && S.source) it.s = S.source; saveLib(); renderLib(); checkDup(); }
 
 segment($("#libCatSeg"), LIB_CATS, "libCat", renderLib);
 segment($("#libFeelSeg"), F_FEEL, "libFeel", renderLib);
+$("#libUndo").onclick = () => { if (lastPicked && !(lastPicked.uses > 0)){ lastPicked.used = null; saveLib(); renderLib(); setStatus("방금 고른 글을 창고로 되돌렸어요.", "ok"); } lastPicked = null; $("#libUndo").hidden = true; };
 $("#libStatus").onchange = renderLib; $("#libSearch").oninput = renderLib;
 $("#libPick").onclick = () => { const list = libFiltered().filter(x => !x.used); if (!list.length){ setStatus("조건에 맞는 '아직 안 만든 글'이 없어요. 필터를 바꾸거나 글을 추가해 주세요.", "err"); return; } loadItem(list[Math.floor(Math.random() * list.length)]); };
 $("#text").addEventListener("input", checkDup);
@@ -1563,7 +1594,7 @@ function importMsg(r){ const m = $("#importMsg"); m.textContent = `${r.added}개
 $("#importBtn").onclick = () => { importMsg(importRows(parseDelimited($("#importText").value))); $("#importText").value = ""; };
 $("#importFile").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { importMsg(importRows(parseDelimited((await f.text()).replace(/^﻿/, "")))); } catch(err){ const m = $("#importMsg"); m.textContent = "파일을 읽지 못했어요."; m.className = "status err"; } e.target.value = ""; };
 $("#exportBtn").onclick = async () => { const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const lines = [["본문","저자","출처","분류","느낌","제작일","제작횟수"].join(",")].concat(LIB.map(x => [x.t, x.a, x.s, CAT_LABEL[x.c] || "좋은 글", x.f, x.used ? fmtDate(x.used) : "", x.uses || 0].map(esc).join(",")));
+  const lines = [["본문","저자","출처","분류","느낌","사용일","제작횟수"].join(",")].concat(LIB.map(x => [x.t, x.a, x.s, CAT_LABEL[x.c] || "좋은 글", x.f, x.used ? fmtDate(x.used) : "", x.uses || 0].map(esc).join(",")));
   const d = new Date(); const name = `quote_library_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}.csv`;
   const r = await offerFile(new Blob(["﻿" + lines.join("\r\n")], {type:"text/csv"}), name);
   const m = $("#importMsg"); m.textContent = (r === "saved" || r === "link") ? `${name} 로 백업했어요.` : "백업 저장이 취소되었거나 막혔어요."; m.className = "status " + ((r === "saved" || r === "link") ? "ok" : "err"); };
@@ -1573,7 +1604,7 @@ $("#aiSuggest").onclick = async () => {
   const m = $("#libAiMsg"), b = $("#aiSuggest"); const key = $("#apiKey").value.trim();
   if (!key){ m.textContent = "'3. 배경 사진·영상 → AI로 생성' 칸에 Gemini API 키를 먼저 넣어 주세요."; m.className = "status err"; return; }
   const topic = $("#aiTopic").value.trim() || "삶을 돌아보게 하는 문장", cat = $("#aiCat").value;
-  const avoid = LIB.slice(0, 60).map(x => x.t.replace(/\n/g, " ").slice(0, 30)).join(" / ");
+  const avoid = [...LIB.filter(x => x.used), ...LIB.filter(x => !x.used)].slice(0, 80).map(x => x.t.replace(/\n/g, " ").slice(0, 30)).join(" / ");
   const prompt = `당신은 40~60대 한국인을 위한 감성 글귀 큐레이터입니다.
 주제: ${topic}
 분류: ${cat === "골고루" ? "책 속 문장, 드라마·영화 대사, 현대 유명인의 실제 발언, 출처가 분명한 좋은 글을 골고루" : cat}
