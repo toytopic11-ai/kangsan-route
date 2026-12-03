@@ -270,6 +270,7 @@ footer{color:var(--muted);font-size:12px;text-align:center}
     <section class="controls col-b" aria-label="장면·효과 설정">
       <div class="panel" id="p-scene">
         <h2><span><span class="step">2</span>장면 스타일</span><small id="sceneCount">30가지 · 인물은 모두 한국인으로 생성</small></h2>
+        <label class="check"><input type="checkbox" id="varyOn" checked> <b>매번 다르게 만들기</b> — 같은 장면이라도 시간대·날씨·구도·색감·움직임을 자동으로 바꾸고, 최근에 쓴 장면은 추천에서 뺍니다</label>
         <div class="seg" id="seasonSeg" role="group" aria-label="계절"></div>
         <div class="seg" id="feelSeg" role="group" aria-label="느낌"></div>
         <div class="scenes" id="scenes"></div>
@@ -443,6 +444,19 @@ const FONTS = [
 const AUTHOR_FONT = "Gowun Batang";
 
 const KOREAN = "All people in the scene are Korean (ethnically Korean adults with natural Korean appearance, hairstyles and everyday Korean clothing).";
+// 매번 다르게: 사진·영상 프롬프트에 무작위로 섞는 변형 요소
+const VARY = {
+  time:["at golden hour with warm low sun","in soft early-morning light","at misty dawn","under a pale overcast sky","at blue-hour twilight","in gentle late-afternoon light","on a clear bright morning","just after rain with soft diffused light"],
+  air:["with a light breeze","in calm still air","with thin drifting fog","with a few soft high clouds","with faint haze in the distance","with sparkling light in the air"],
+  cam:["wide shot from slightly behind","wide shot from a low angle","elevated wide view","telephoto shot with compressed depth","wide shot with a gentle diagonal composition","centered symmetrical wide shot"],
+  place:["subject placed slightly left of center","subject placed slightly right of center","subject small at the center","subject on the right third","subject on the left third"],
+  tone:["muted peach and lavender tones","soft teal and cream tones","warm amber and dusty rose tones","cool silver-blue tones","pale green and ivory tones","soft beige and sky-blue tones","faded film tones with gentle contrast"],
+  who:["","wearing light-colored clothing","wearing dark muted clothing","in casual everyday clothes","in a long coat"],
+  motion:["very slow push-in","very slow pull-back","slow gentle pan to the left","slow gentle pan to the right","almost static camera with subtle parallax","slow rise upward"]
+};
+const pick = a => a[Math.floor(Math.random() * a.length)];
+function varyImageText(){ const sc = sceneOf(S.scene); return ` Variation for this shot: ${pick(VARY.time)}, ${pick(VARY.air)}, ${pick(VARY.cam)}, ${pick(VARY.place)}, ${pick(VARY.tone)}${sc.people ? ", people " + (pick(VARY.who) || "in natural clothing") : ""}. Make this image clearly different from typical stock compositions.`; }
+function varyMotionText(){ return ` Camera: ${pick(VARY.motion)}.`; }
 // 레퍼런스(감성 글귀 릴스) 화면을 분석해 고정한 스타일 규칙
 const COMMON = "STYLE LOCK, match this exact look: a quiet Korean 'good words' quote reel background photo. Bright, airy, softly overexposed photograph with low contrast and gently desaturated pastel colors (muted peach, dusty blue, fog gray, pale cream). The entire upper half of the frame is plain, smooth sky, mist or softly blurred background with no objects, no birds, no visible sun disk and no busy detail, so handwritten text can sit on it. The subject is small, in the lower 35% of the frame, seen from behind or in silhouette with faces not visible, standing still or walking slowly. Real-world location, eye-level wide shot, 35mm lens, soft diffused natural light, faint film grain, like a calm editorial lifestyle photo by a professional photographer. Photorealistic, ultra-detailed and crisp, natural human proportions and posture, clean gradients in the sky without banding, professional color science, high dynamic range. Absolutely no text, letters, captions, logos, watermarks, borders or frames.";
 const MOTION_SUFFIX = "Locked-off tripod camera: no pan, no zoom, no cuts. Calm, slow, realistic motion only.";
@@ -608,9 +622,9 @@ const MUSIC = {
 
 /* ---------------- 상태 ---------------- */
 const S = {text:SAMPLES[0].t, author:SAMPLES[0].a, source:SAMPLES[0].s, brand:"강산부동산", libCat:"all", libFeel:"all",
-  scene:"beach", bloom:.18, imgQ:"best", font:FONTS[0].f, anim:"write", motion:"in", grade:"scene", haze:.38, grain:.07, ink:"auto",
+  scene:"beach", vary:true, recent:[], bgSigs:[], bloom:.18, imgQ:"best", font:FONTS[0].f, anim:"write", motion:"in", grade:"scene", haze:.38, grain:.07, ink:"auto",
   size:1, asize:1, lh:1, pos:"top", focusY:.6, ratio:"9:16", dur:10, music:"auto", vol:.7, fadeOut:false, q:1, bg:"ai"};
-const SAVE_KEYS = ["fSeason","fFeel","veo","bloom","imgQ","text","author","source","brand","scene","font","anim","motion","grade","haze","grain","ink","size","asize","lh","pos","ratio","dur","music","vol","fadeOut","q"];
+const SAVE_KEYS = ["vary","recent","bgSigs","lastMotion","fSeason","fFeel","veo","bloom","imgQ","text","author","source","brand","scene","font","anim","motion","grade","haze","grain","ink","size","asize","lh","pos","ratio","dur","music","vol","fadeOut","q"];
 try { const saved = JSON.parse(localStorage.getItem("gyv-state") || "null"); if (saved) for (const k of SAVE_KEYS) if (k in saved) S[k] = saved[k]; } catch(e) {}
 let saveT = 0;
 function persist(){ clearTimeout(saveT); saveT = setTimeout(() => { try { const o = {}; SAVE_KEYS.forEach(k => o[k] = S[k]); localStorage.setItem("gyv-state", JSON.stringify(o)); } catch(e) {} }, 400); }
@@ -985,7 +999,7 @@ async function offerFile(blob, name){
   catch(e){ if (e && e.code === "declined") return "declined"; if (e && e.code === "rate_limited") return "busy"; }
   try { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); return "link"; } catch(e){ return "fail"; }
 }
-let lastBlob = null, lastName = "", lastCompat = false;
+let lastBlob = null, lastName = "", lastCompat = false, lastSameBg = false;
 /* ---------------- 표준 MP4 만들기 (카톡·유튜브·인스타 호환) ----------------
    H.264 영상 + AAC 소리, 조각나지 않은 일반 MP4. 실시간 녹화가 아니라 한 장면씩 계산해 만들어서 더 빠르고 정확함. */
 async function pickAvc(w, h, bitrate){
@@ -1042,8 +1056,20 @@ async function makeVideoMP4(){
   muxer.finalize(); $("#barFill").style.width = "100%";
   return new Blob([muxer.target.buffer], {type: "video/mp4"});
 }
+function bgSig(){ if (src.type === "scene") return "scene:" + S.scene; if (aiImage) return "img:" + aiImage.b64.length + ":" + aiImage.b64.slice(2000, 2080); return src.type + ":" + (src.w || 0) + "x" + (src.h || 0) + ":" + ((src.el && (src.el.currentSrc || src.el.src)) || "").slice(-40); }
+function varyBeforeMake(){
+  if (!S.vary) return "";
+  const opts = MOTIONS.map(m => m[0]).filter(m => m !== "none" && m !== S.lastMotion); S.motion = pick(opts); S.lastMotion = S.motion;
+  const ms = $("#motionSeg"); if (ms) ms.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === S.motion)));
+  return MOTIONS.find(m => m[0] === S.motion)[1];
+}
+function rememberMade(){ S.recent = [S.scene, ...(S.recent || []).filter(x => x !== S.scene)].slice(0, 6); const sig = bgSig(); S.bgSigs = [sig, ...(S.bgSigs || []).filter(x => x !== sig)].slice(0, 12); persist(); }
 async function makeVideo(){
   if (recording) return;
+  const sameBg = S.vary && (S.bgSigs || []).includes(bgSig()); lastSameBg = sameBg;
+  const mv = varyBeforeMake();
+  if (sameBg) setStatus("⚠ 이전 영상과 같은 배경이에요. 다른 느낌을 원하면 '① 후보 사진'을 새로 만들거나 장면을 바꿔 주세요. (움직임은 자동으로 바꿔서 만듭니다)", "err");
+  else if (mv) setStatus(`이번 영상 움직임: ${mv}`);
   // 1순위: 카톡 호환 표준 MP4
   if (window.Mp4Muxer && window.VideoEncoder){
     stop(); await fontsReady(); recording = true; const btn = $("#makeBtn"); btn.disabled = true; $("#result").hidden = true;
@@ -1120,7 +1146,7 @@ addEventListener("keydown", e => { if (e.key === "Escape" && !$("#result").hidde
 async function save(ext){
   if (!lastBlob) return; const r = await offerFile(lastBlob, lastName);
   const mb = (lastBlob.size / 1048576).toFixed(1);
-  if (r === "saved" || r === "link") setStatus(`완성! ${lastName} (${mb}MB)` + (lastCompat ? " · 카톡·유튜브·인스타 호환 MP4" : " · ⚠ 이 브라우저는 표준 MP4를 지원하지 않아 기본 방식으로 저장했어요. 카톡에서 일부만 재생될 수 있으니 크롬 최신판(PC·안드로이드)에서 만들어 주세요."), "ok");
+  if (r === "saved" || r === "link") setStatus(`완성! ${lastName} (${mb}MB)` + (lastSameBg ? " · ⚠ 이전 영상과 같은 배경이라 움직임만 바꿨어요. 더 다르게 하려면 후보 사진을 새로 만들어 주세요" : "") + (lastCompat ? " · 카톡·유튜브·인스타 호환 MP4" : " · ⚠ 이 브라우저는 표준 MP4를 지원하지 않아 기본 방식으로 저장했어요. 카톡에서 일부만 재생될 수 있으니 크롬 최신판(PC·안드로이드)에서 만들어 주세요."), "ok");
   else if (r === "declined") setStatus("저장을 취소했어요. 아래 '다시 저장하기'로 언제든 받을 수 있어요.");
   else setStatus("자동 저장이 막혔어요. 아래 영상을 길게 누르거나 ⋮ 메뉴에서 저장해 주세요.", "err");
 }
@@ -1200,8 +1226,9 @@ async function genImage(){
   try {
     const prompt = $("#imgPrompt").value; let list = [], used = "", last = null;
     for (const m of modelList("#imgModel", S.imgQ === "fast" ? IMG_MODELS : IMG_MODELS_BEST)){
-      try { const first = await imageOnce(m, key, prompt); used = m;
-        const rest = await Promise.allSettled([1,2,3].map(() => imageOnce(m, key, prompt)));
+      const P = () => S.vary ? prompt + varyImageText() : prompt;
+      try { const first = await imageOnce(m, key, P()); used = m;
+        const rest = await Promise.allSettled([1,2,3].map(() => imageOnce(m, key, P())));
         list = [first, ...rest.filter(x => x.status === "fulfilled").map(x => x.value)]; break;
       } catch(e){ last = e; if (e.status === 404 || /not found|not supported|is not available/i.test(e.message)) continue; throw e; }
     }
@@ -1275,7 +1302,7 @@ async function genVideo(){
   const b = $("#genVid"), b2 = $("#genVid2"); b.disabled = b2.disabled = true; let timer = 0;
   try {
     if (!aiImage){ aiMsg("먼저 ① 후보 사진을 만들거나 '내 사진·영상'에서 사진을 올려 주세요.", "err"); return; }
-    const prompt = VEO_LOCK + $("#vidPrompt").value + ` Vertical ${vidAspect()} framing, about 8 seconds, no audio needed.`;
+    const prompt = VEO_LOCK + $("#vidPrompt").value + (S.vary ? varyMotionText() : "") + ` Vertical ${vidAspect()} framing, about 8 seconds, no audio needed.`;
     const t0 = Date.now(); const tick = () => { const sec = Math.round((Date.now() - t0) / 1000); aiMsg(`AI가 고른 사진을 그대로 움직이는 중… ${sec}초 경과 (1~3분, 창을 닫지 마세요)`); setStatus(`AI 영상 생성 중… ${sec}초`); };
     tick(); timer = setInterval(tick, 1000);
     let blob = null, used = "", last = null;
@@ -1355,8 +1382,22 @@ const HINTS = [["beach",/노을|해변|산책/],["beachrun",/달려|달리|뛰|�
   ["eaves",/비가|빗방울|쉬어|쉼표/],["hanok",/할머니|어머니|엄마|고향|그리움/],["hanokvillage",/추억|옛|골목|비 오는/],
   ["cherry",/봄|벚꽃|딸|엄마와/],["canola",/희망|꿈|설레/],["flower",/꽃|작은|피어/],["field",/충전|지치|배터리|슬럼프|천천히/],["pinwheel",/바람|앞으로|여름/],
   ["autumnleaves",/가을|단풍|낙엽|노년|늙/],["ginkgo",/기다|은행/],["reeds",/저녁|황혼|인생/],["rice",/감사|수확|땀|결실|익/],["firstsnow",/첫눈|사랑|연인|설렘/]];
-function suggestScene(silent){ const t = S.text + " " + S.source; let best = null, sc = 0; HINTS.forEach(([id, re]) => { const m = (t.match(new RegExp(re.source, "g")) || []).length; if (m > sc) { sc = m; best = id; } });
-  if (!best) best = SCENES[(S.text.length * 7) % SCENES.length].id; selectScene(best); if (silent !== true) setStatus(`'${sceneOf(best).n}' 장면을 추천했어요.`, "ok"); }
+const suggSeen = {text:"", ids:[]};
+function suggestScene(silent){
+  const t = S.text + " " + S.source; const recent = S.vary ? (S.recent || []) : [];
+  const visible = SCENES.filter(x => (S.fSeason === "all" || x.season.includes(S.fSeason) || x.season.includes("사계절")) && (S.fFeel === "all" || x.feel.includes(S.fFeel)));
+  const pool = visible.length ? visible : SCENES;
+  const score = id => { const h = HINTS.find(x => x[0] === id); return h ? (t.match(new RegExp(h[1].source, "g")) || []).length : 0; };
+  // 추천 버튼을 다시 누르면 지금 장면도 빼고 다음 후보를 보여줌
+  if (suggSeen.text !== S.text){ suggSeen.text = S.text; suggSeen.ids = []; }
+  if (silent !== true && S.vary){ suggSeen.ids.push(S.scene); if (suggSeen.ids.length > 8) suggSeen.ids.shift(); }
+  const skip = new Set([...recent, ...(silent !== true && S.vary ? suggSeen.ids : [])]);
+  let cands = pool.map(x => ({id: x.id, s: score(x.id)})).filter(x => !skip.has(x.id));
+  if (!cands.length) cands = pool.map(x => ({id: x.id, s: score(x.id)}));
+  const top = Math.max(...cands.map(x => x.s));
+  const best = pick(top > 0 ? cands.filter(x => x.s === top) : cands).id;
+  selectScene(best); if (silent !== true) setStatus(`'${sceneOf(best).n}' 장면을 추천했어요.` + (recent.length ? " (최근 쓴 장면은 제외)" : ""), "ok");
+}
 
 /* ---------------- UI 구성 ---------------- */
 function segment(el, items, key, onChange){ el.innerHTML = ""; items.forEach(([v, label]) => { const b = document.createElement("button"); b.type = "button"; b.dataset.v = v; b.textContent = label; el.appendChild(b); }); bindSeg(el, key, onChange); }
@@ -1480,7 +1521,7 @@ function loadItem(x){
 function checkDup(){ const it = findItem(S.text); const n = $("#dupNote");
   if (it && it.used){ n.textContent = `⚠ 이미 ${fmtDate(it.used)}에 만든 글이에요 (${it.uses || 1}회).`; n.className = "status err"; }
   else { n.textContent = ""; n.className = "status"; } }
-function markUsed(){ const r = addItem({t:S.text, a:S.author, s:S.source, c:"좋은글"}); const it = r.item; if (!it) return;
+function markUsed(){ rememberMade(); const r = addItem({t:S.text, a:S.author, s:S.source, c:"좋은글"}); const it = r.item; if (!it) return;
   it.used = Date.now(); it.uses = (it.uses || 0) + 1; if (!it.a && S.author) it.a = S.author; if (!it.s && S.source) it.s = S.source; saveLib(); renderLib(); checkDup(); }
 
 segment($("#libCatSeg"), LIB_CATS, "libCat", renderLib);
@@ -1575,6 +1616,7 @@ document.querySelectorAll(".secnav a").forEach(a => a.addEventListener("click", 
 document.querySelector(".grid").addEventListener("change", e => { if ($("#loopPv").checked && !playing && !recording && !e.target.closest(".stage")) play(); });
 document.querySelector(".grid").addEventListener("click", e => { if ($("#loopPv").checked && !recording && e.target.closest(".controls button, .controls .scene, .controls .chip")) setTimeout(() => { if (!playing && $("#loopPv").checked) play(); }, 60); });
 
+$("#varyOn").checked = S.vary !== false; $("#varyOn").onchange = e => { S.vary = e.target.checked; persist(); };
 $("#reopenResult").onclick = () => { if (resultUrl) { $("#result").hidden = false; } };
 // 시작
 syncInputs(); syncFonts(); syncScenes(); sel.value = S.music; scrub.max = S.dur; showBgTab(false);
