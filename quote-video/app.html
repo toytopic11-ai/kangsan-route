@@ -129,7 +129,8 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .cands img{display:block;width:100%;aspect-ratio:9/16;object-fit:cover}
 .cands button[aria-pressed=true]{border-color:var(--accent)}
 .cands .cand{position:relative;min-width:0}
-.cands .cand .dl{position:absolute;right:4px;bottom:4px;border:0;border-radius:8px;background:rgba(0,0,0,.62);color:#fff;font-size:11px;padding:3px 7px;cursor:pointer;line-height:1.3}
+.cands .cap{display:block;font-size:10.5px;line-height:1.3;color:var(--muted);margin-top:3px;word-break:keep-all}
+.cands .cand .dl{position:absolute;right:4px;top:4px;border:0;border-radius:8px;background:rgba(0,0,0,.62);color:#fff;font-size:11px;padding:3px 7px;cursor:pointer;line-height:1.3}
 .lib-list{display:flex;flex-direction:column;gap:8px;max-height:440px;overflow:auto;padding-right:2px}
 .lib-item{border:1px solid var(--line);background:var(--panel2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .lib-item.used{opacity:.72}
@@ -272,7 +273,8 @@ footer{color:var(--muted);font-size:12px;text-align:center}
     <section class="controls col-b" aria-label="장면·효과 설정">
       <div class="panel" id="p-scene">
         <h2><span><span class="step">2</span>장면 스타일</span><small id="sceneCount">30가지 · 인물은 모두 한국인으로 생성</small></h2>
-        <label class="check"><input type="checkbox" id="varyOn" checked> <b>매번 다르게 만들기</b> — 같은 장면이라도 시간대·날씨·구도·색감·움직임을 자동으로 바꾸고, 최근에 쓴 장면은 추천에서 뺍니다</label>
+        <label class="check"><input type="checkbox" id="varyOn" checked> <b>매번 다르게 만들기</b> — 후보 사진 4장마다 소재(인물·사물)·실제 장소·촬영 방식·사진 스타일·시간대를 서로 다르게 조합하고, 최근에 쓴 조합은 피합니다</label>
+        <label class="check"><input type="checkbox" id="artMix"> 그림 스타일도 섞기 (수채화·수묵담채화·유화·일러스트)</label>
         <div class="seg" id="seasonSeg" role="group" aria-label="계절"></div>
         <div class="seg" id="feelSeg" role="group" aria-label="느낌"></div>
         <div class="scenes" id="scenes"></div>
@@ -474,6 +476,106 @@ const VARY = {
 const pick = a => a[Math.floor(Math.random() * a.length)];
 function varyImageText(){ const sc = sceneOf(S.scene); return ` Variation for this shot: ${pick(VARY.time)}, ${pick(VARY.air)}, ${pick(VARY.cam)}, ${pick(VARY.place)}, ${pick(VARY.tone)}${sc.people ? ", people " + (pick(VARY.who) || "in natural clothing") : ""}. Make this image clearly different from typical stock compositions.`; }
 function varyMotionText(){ return ` Camera: ${pick(VARY.motion)}.`; }
+/* ---------------- 사진 다양화 엔진 ----------------
+   장면은 '분위기·배경'만 정하고, 소재(인물·사물)·실제 장소·촬영 방식·사진 스타일·시간대를
+   후보마다 서로 다르게, 최근에 쓴 것은 피해서 조합한다. */
+const SETTING = {
+  beach:"a wide sandy beach on the Korean coast", beachrun:"a long open shoreline at sunrise", sunrise:"a seaside viewpoint facing the sunrise over the East Sea",
+  pier:"a seaside breakwater and harbor", wintersea:"an empty beach in winter", tidal:"a wide shiny tidal flat at sunset", whale:"the open sea off the Korean coast",
+  ferry:"a calm misty river in the countryside", lakemist:"a still lake at dawn", lakebench:"a quiet lakeside path with a bench", lake:"a clear lake among mountains",
+  hill:"a low hill beside a still pond at twilight", hikeclouds:"a mountain ridge trail with flowing clouds", summit:"a rocky mountain summit above a sea of clouds",
+  snowtrail:"a snow-covered mountain trail", temple:"a mountain temple path in morning fog", city:"a hilltop overlooking city lights at dusk",
+  eaves:"a traditional hanok courtyard on a rainy day", hanok:"the wooden porch of a traditional hanok in the rain", hanokvillage:"a stone alley in a traditional hanok village in the rain",
+  cherry:"a path under blooming cherry blossom trees", canola:"a wide field of yellow canola flowers", flower:"a soft meadow of wildflowers", field:"a misty green barley field",
+  pinwheel:"a bright open summer sky", autumnleaves:"a park path covered with red maple leaves", ginkgo:"a road lined with golden ginkgo trees",
+  reeds:"a hillside of silver pampas grass at golden hour", rice:"golden ripe rice paddies in the countryside", firstsnow:"a quiet tree-lined street during the first snow"
+};
+const SCENE_GROUP = {beach:"coast",beachrun:"coast",sunrise:"coast",pier:"coast",wintersea:"winter",tidal:"coast",whale:"coast",ferry:"river",lakemist:"river",lakebench:"river",lake:"mountain",hill:"river",
+  hikeclouds:"mountain",summit:"mountain",snowtrail:"winter",temple:"mountain",city:"city",eaves:"hanok",hanok:"hanok",hanokvillage:"hanok",cherry:"flower",canola:"flower",flower:"flower",field:"flower",
+  pinwheel:"sky",autumnleaves:"autumn",ginkgo:"autumn",reeds:"autumn",rice:"autumn",firstsnow:"winter"};
+const LOCS = {
+  coast:[["Yeongildae beach in Pohang","포항 영일대"],["Hyeopjae beach on Jeju","제주 협재"],["a pebble beach in Namhae","남해 몽돌해변"],["Anmok beach in Gangneung","강릉 안목"],["a cliffside coastal trail on Geoje","거제 해안길"],["Cheongsapo lighthouse in Busan","부산 청사포"],["Homigot cape in Pohang","포항 호미곶"]],
+  river:[["Uiam lake in Chuncheon","춘천 의암호"],["Dumulmeori in Yangpyeong","양평 두물머리"],["the river at Hahoe village in Andong","안동 하회 강변"],["Jusanji pond in Cheongsong","청송 주산지"],["Gwanbangjerim riverside in Damyang","담양 관방제림"]],
+  mountain:[["a ridge of Seoraksan","설악산 능선"],["Jirisan above a sea of clouds","지리산 운해"],["an oreum on Jeju","제주 오름"],["the granite ridges of Bukhansan","북한산 능선"],["Sobaeksan in early summer","소백산"]],
+  hanok:[["Jeonju hanok village","전주 한옥마을"],["Bukchon hanok village in Seoul","북촌 한옥마을"],["Hahoe folk village in Andong","안동 하회마을"],["Gyochon village in Gyeongju","경주 교촌마을"],["Naganeupseong in Suncheon","순천 낙안읍성"]],
+  flower:[["the canola fields of Jeju","제주 유채꽃밭"],["Boseong green tea plantation","보성 녹차밭"],["Gochang green barley fields","고창 청보리밭"],["the plum village of Hadong","하동 매화마을"],["the cornelian cherry village of Gurye","구례 산수유마을"]],
+  city:[["Namsan in Seoul at dusk","서울 남산"],["Hwangnyeongsan overlooking Busan","부산 황령산"],["Pohang Space Walk at dusk","포항 스페이스워크"],["Songdo waterfront in Incheon","인천 송도"]],
+  autumn:[["Naejangsan in autumn","내장산 단풍"],["Nami island ginkgo road","남이섬 은행나무길"],["the ginkgo road in Gyeongju","경주 은행나무길"],["Hwawangsan pampas grass","창녕 화왕산 억새"],["Suncheon bay reed fields","순천만 갈대밭"]],
+  winter:[["Daegwallyeong snowy hills","대관령 설경"],["Deogyusan frost-covered trees","덕유산 상고대"],["Hallasan in snow","한라산 설경"],["a winter beach in Gangneung","강릉 겨울바다"],["the winter sea of Ulleungdo","울릉도 겨울바다"]],
+  sky:[["a hill park in Korea","언덕 공원"],["a riverside park in Seoul","한강 공원"],["a seaside promenade","바닷가 산책로"]]
+};
+const SUBJ_PEOPLE = [
+  ["an elderly Korean couple walking slowly hand in hand","노부부"],["a young Korean woman walking alone","혼자 걷는 여성"],["a middle-aged Korean man standing quietly, lost in thought","중년 남성"],
+  ["a Korean mother and her young daughter","엄마와 딸"],["a Korean father and his son","아빠와 아들"],["three Korean friends walking together","친구들"],["a Korean person walking a small dog","반려견 산책"],
+  ["a Korean cyclist riding slowly","자전거"],["a Korean person holding a clear umbrella","우산 쓴 사람"],["a young Korean couple sitting side by side","연인"],
+  ["a Korean grandmother with her grandchild","할머니와 손주"],["a lone Korean traveler with a backpack","배낭 여행자"],["a Korean woman in a long coat looking into the distance","코트 입은 여성"],["a Korean man reading a book","책 읽는 남성"]
+];
+const SUBJ_THINGS = [
+  ["no people, only the landscape itself","풍경만"],["an empty wooden bench as the only subject","빈 벤치"],["a bicycle resting by the path","자전거 한 대"],["a small wooden boat resting by the shore","작은 배"],
+  ["a single tree standing alone","나무 한 그루"],["a flock of birds flying across the sky","새 떼"],["a steaming cup of tea on a wooden ledge in the foreground","찻잔"],["footprints and a pair of shoes on the path","발자국"],
+  ["an old wooden signpost","나무 이정표"],["a paper lantern glowing softly","등불"]
+];
+const SUBJ_ALT = {
+  flower:[["a single blue wildflower","파란 들꽃"],["pink cosmos flowers swaying","코스모스"],["dandelion seeds blowing in the wind","민들레 홀씨"],["white daisies in a meadow","데이지"],["a branch of plum blossoms","매화 가지"],["purple bellflowers","도라지꽃"]],
+  pinwheel:[["a blue and white paper pinwheel","바람개비"],["a colorful kite high in the sky","연"],["a paper airplane gliding","종이비행기"],["a bunch of balloons drifting upward","풍선"]],
+  whale:[["a humpback whale breaching","혹등고래"],["a pod of dolphins leaping","돌고래 떼"],["seagulls gliding over the waves","갈매기"],["a lone lighthouse on the rocks","등대"]],
+  eaves:[["raindrops falling from tiled hanok eaves","처마 빗방울"],["rain falling on a stone courtyard with puddles","빗물 고인 마당"],["rain on a paper lattice window","한지 창문"],["raindrops on lotus leaves in a pond","연잎 빗방울"]],
+  lakemist:[["a misty lake at dawn","물안개 호수"],["willow branches over misty water","버드나무"],["a wooden pier fading into fog","안개 속 잔교"],["a heron standing in shallow misty water","왜가리"]]
+};
+const FRAMES = [
+  ["wide establishing landscape shot","넓은 풍경"],["medium shot at eye level","중간 거리"],["close-up detail with very shallow depth of field and creamy bokeh","클로즈업"],
+  ["silhouette against a bright sky","실루엣"],["reflection in calm water","물 반영"],["high aerial drone view looking down at an angle","드론 시점"],
+  ["view framed by soft out-of-focus foreground leaves or branches","전경 프레임"],["low ground-level angle","낮은 앵글"],["seen from far away, tiny in a vast scene","아주 멀리서"]
+];
+const PHOTO_STYLES = [
+  ["Kodak Portra 400 film photograph, warm natural tones, soft grain","포트라 필름"],["Fujifilm pastel film look, airy and slightly faded","후지 파스텔"],
+  ["clean high-key minimal photograph, bright and airy","밝은 미니멀"],["cinematic matte look with gentle teal and orange grading","영화 톤"],
+  ["moody low-key photograph with deep shadows and soft highlights","무디 로우키"],["black-and-white fine art photograph with rich gray tones","흑백 예술사진"],
+  ["dreamy soft-focus photograph with gentle glow","몽환 소프트"],["natural documentary photograph with true-to-life colors","자연 다큐"],
+  ["vintage 1990s film snapshot with warm faded colors","90년대 필름"],["Korean drama cinematography, soft and emotional","드라마 감성"],
+  ["golden-hour backlit photograph with warm lens flare","역광 골든아워"],["crisp clear-day photograph with deep blue sky and vivid but natural colors","맑은 날 선명"]
+];
+const ART_STYLES = [
+  ["soft watercolor painting with visible paper texture","수채화"],["traditional Korean ink wash painting (sumukhwa) with light color washes","수묵담채화"],
+  ["impressionist oil painting with soft brush strokes","인상파 유화"],["pastel colored-pencil illustration","색연필 일러스트"],["hand-painted animated film background art, soft and luminous","애니 배경화"]
+];
+const TIMES = [["at golden hour","노을"],["in soft early-morning light","아침"],["at misty dawn","새벽 안개"],["under a pale overcast sky","흐린 날"],["at blue-hour twilight","해질녘"],
+  ["in bright midday light","한낮"],["just after rain","비 갠 뒤"],["on a clear crisp morning","맑은 아침"]];
+const GROUP_MOTION = {coast:"waves roll in and foam spreads across the sand", river:"water ripples and mist drifts slowly", mountain:"clouds flow over the ridges and grass sways",
+  hanok:"rain falls steadily and drips from the eaves", flower:"flowers and grass sway in the breeze", city:"city lights twinkle and haze drifts", autumn:"leaves fall and drift in the wind",
+  winter:"snow falls gently and drifts in the wind", sky:"clouds drift across the sky"};
+const COMPOSE = "Composition: the upper 40% of the frame is calm, uncluttered space (sky, mist, water, wall or soft blur) where handwritten text will be placed; the main subject sits in the lower half. Natural human proportions and posture; faces of any people are not visible or are turned away. High detail. Absolutely no text, letters, captions, logos, watermarks or borders.";
+// 최근에 쓴 요소는 피하고, 같은 묶음(후보 4장) 안에서도 겹치지 않게 고르기
+function pickFresh(pool, key, taken){
+  const hist = (S.varHist && S.varHist[key]) || []; const keep = Math.max(1, Math.floor(pool.length / 2));
+  let opts = pool.filter(x => !taken.has(key + x[0]) && !hist.slice(0, keep).includes(x[0]));
+  if (!opts.length) opts = pool.filter(x => !taken.has(key + x[0])); if (!opts.length) opts = pool;
+  const c = pick(opts); taken.add(key + c[0]); return c;
+}
+function noteUsed(meta){
+  S.varHist = S.varHist || {};
+  for (const [k, v] of Object.entries(meta.keys)){ const h = S.varHist[k] || []; S.varHist[k] = [v, ...h.filter(x => x !== v)].slice(0, 16); }
+  persist();
+}
+function buildVariant(taken, forceOriginal, mode){
+  const sc = sceneOf(S.scene), group = SCENE_GROUP[sc.id] || "sky";
+  const ar = {"9:16":"vertical 9:16","4:5":"vertical 4:5","1:1":"square 1:1","16:9":"horizontal 16:9"}[S.ratio];
+  const time = pickFresh(TIMES, "time", taken), frame = pickFresh(FRAMES, "frame", taken);
+  const styles = S.artMix && Math.random() < .35 ? ART_STYLES : PHOTO_STYLES; const style = pickFresh(styles, "style", taken);
+  const isArt = styles === ART_STYLES;
+  let subj, people;
+  if (forceOriginal){ subj = [sc.img, "기본 구성"]; people = sc.people; }
+  else if (SUBJ_ALT[sc.id]){ subj = pickFresh(SUBJ_ALT[sc.id], "alt_" + sc.id, taken); people = false; }
+  else if (sc.people && (mode === "people" || (mode !== "thing" && Math.random() < .6))){ subj = pickFresh(SUBJ_PEOPLE, "subj", taken); people = true; }
+  else { subj = pickFresh(SUBJ_THINGS, "thing", taken); people = false; }
+  const locPool = LOCS[group] || LOCS.sky; const loc = pickFresh(locPool, "loc", taken);
+  const prompt = (forceOriginal ? sc.img + " " : `${SETTING[sc.id] || sc.d}. Main subject: ${subj[0]}. `)
+    + `Location inspiration: ${loc[0]}, Korea. Shot: ${frame[0]}, ${time[0]}. Look: ${style[0]}${isArt ? "" : ", photorealistic"}. `
+    + (people ? KOREAN + " " : "") + COMPOSE + ` Aspect ratio ${ar}.`;
+  const label = [subj[1], loc[1], style[1], frame[1]].join(" · ");
+  const keys = {time: time[0], frame: frame[0], style: style[0], loc: loc[0]}; if (!forceOriginal) keys[SUBJ_ALT[sc.id] ? "alt_" + sc.id : (people ? "subj" : "thing")] = subj[0];
+  return {prompt, label, subj: forceOriginal ? "" : subj[0], group, people, keys};
+}
 // 레퍼런스(감성 글귀 릴스) 화면을 분석해 고정한 스타일 규칙
 const COMMON = "STYLE LOCK, match this exact look: a quiet Korean 'good words' quote reel background photo. Bright, airy, softly overexposed photograph with low contrast and gently desaturated pastel colors (muted peach, dusty blue, fog gray, pale cream). The entire upper half of the frame is plain, smooth sky, mist or softly blurred background with no objects, no birds, no visible sun disk and no busy detail, so handwritten text can sit on it. The subject is small, in the lower 35% of the frame, seen from behind or in silhouette with faces not visible, standing still or walking slowly. Real-world location, eye-level wide shot, 35mm lens, soft diffused natural light, faint film grain, like a calm editorial lifestyle photo by a professional photographer. Photorealistic, ultra-detailed and crisp, natural human proportions and posture, clean gradients in the sky without banding, professional color science, high dynamic range. Absolutely no text, letters, captions, logos, watermarks, borders or frames.";
 const MOTION_SUFFIX = "Smooth, slow cinematic camera; no cuts, no camera shake.";
@@ -481,7 +583,8 @@ const VEO_LOCK = "Bring this exact photograph to life as one continuous 8-second
 // 움직임 정도: 잔잔하게 / 보통 / 생동감 있게
 function motionLevelText(){
   const sc = sceneOf(S.scene);
-  const ppl = sc.people ? "the people move naturally and continuously: they walk slowly through the scene, or if seated or standing they shift gently, with hair, clothes and hands moving in the breeze; " : "";
+  const hasPeople = (aiImage && aiImage.meta && typeof aiImage.meta.people === "boolean") ? aiImage.meta.people : sc.people;
+  const ppl = hasPeople ? "the people move naturally and continuously: they walk slowly through the scene, or if seated or standing they shift gently, with hair, clothes and hands moving in the breeze; " : "";
   if (S.moLevel === "calm") return "Motion: subtle and gentle. ";
   if (S.moLevel === "normal") return "Motion: clearly visible, natural and continuous through the whole shot; " + ppl + "trees, leaves and grass sway softly, clouds drift. ";
   return "Motion: rich, lively and continuous from the first to the last frame; " + ppl + "trees, leaves, grass and flowers sway noticeably in the wind, clouds drift visibly across the sky, water flows and ripples, light shimmers and changes softly. ";
@@ -647,9 +750,9 @@ const MUSIC = {
 
 /* ---------------- 상태 ---------------- */
 const S = {text:SAMPLES[0].t, author:SAMPLES[0].a, source:SAMPLES[0].s, brand:"강산부동산", libCat:"all", libFeel:"all",
-  scene:"beach", moLevel:"lively", vary:true, recent:[], bgSigs:[], bloom:.18, imgQ:"best", font:FONTS[0].f, anim:"write", motion:"in", grade:"scene", haze:.38, grain:.07, ink:"auto",
+  scene:"beach", artMix:false, varHist:{}, moLevel:"lively", vary:true, recent:[], bgSigs:[], bloom:.18, imgQ:"best", font:FONTS[0].f, anim:"write", motion:"in", grade:"scene", haze:.38, grain:.07, ink:"auto",
   size:1, asize:1, lh:1, pos:"top", focusY:.6, ratio:"9:16", dur:10, music:"auto", vol:.7, fadeOut:false, q:1, bg:"ai"};
-const SAVE_KEYS = ["moLevel","vary","recent","bgSigs","lastMotion","fSeason","fFeel","veo","bloom","imgQ","text","author","source","brand","scene","font","anim","motion","grade","haze","grain","ink","size","asize","lh","pos","ratio","dur","music","vol","fadeOut","q"];
+const SAVE_KEYS = ["artMix","varHist","moLevel","vary","recent","bgSigs","lastMotion","fSeason","fFeel","veo","bloom","imgQ","text","author","source","brand","scene","font","anim","motion","grade","haze","grain","ink","size","asize","lh","pos","ratio","dur","music","vol","fadeOut","q"];
 try { const saved = JSON.parse(localStorage.getItem("gyv-state") || "null"); if (saved) for (const k of SAVE_KEYS) if (k in saved) S[k] = saved[k]; } catch(e) {}
 let saveT = 0;
 function persist(){ clearTimeout(saveT); saveT = setTimeout(() => { try { const o = {}; SAVE_KEYS.forEach(k => o[k] = S[k]); localStorage.setItem("gyv-state", JSON.stringify(o)); } catch(e) {} }, 400); }
@@ -1250,20 +1353,27 @@ async function genImage(){
   const tick = () => { const sec = Math.round((Date.now() - t0) / 1000); aiMsg(`AI가 후보 사진 4장을 그리는 중… ${sec}초 (보통 20~40초)`); b.textContent = `사진 만드는 중… ${sec}초`; }; tick(); const timer = setInterval(tick, 1000);
   try {
     const prompt = $("#imgPrompt").value; let list = [], used = "", last = null;
+    // 후보 4장 설계: '매번 다르게'면 4장 모두 다른 소재·장소·스타일, 직접 고친 프롬프트면 그 글에 변형만 추가
+    const taken = new Set();
+    const MODES = ["people","people","thing","any"].sort(() => Math.random() - .5);
+    const plans = [0,1,2,3].map(i => (S.vary && !promptEdited) ? buildVariant(taken, i === 0 && Math.random() < .2, MODES[i]) : {prompt: S.vary ? prompt + varyImageText() : prompt, label: "", subj: "", keys: {}});
+    const run = async (m, pl) => { const r = await imageOnce(m, key, pl.prompt); r.meta = pl; return r; };
     for (const m of modelList("#imgModel", S.imgQ === "fast" ? IMG_MODELS : IMG_MODELS_BEST)){
-      const P = () => S.vary ? prompt + varyImageText() : prompt;
-      try { const first = await imageOnce(m, key, P()); used = m;
-        const rest = await Promise.allSettled([1,2,3].map(() => imageOnce(m, key, P())));
+      try { const first = await run(m, plans[0]); used = m;
+        const rest = await Promise.allSettled(plans.slice(1).map(pl => run(m, pl)));
         list = [first, ...rest.filter(x => x.status === "fulfilled").map(x => x.value)]; break;
       } catch(e){ last = e; if (e.status === 404 || /not found|not supported|is not available/i.test(e.message)) continue; throw e; }
     }
     if (!list.length) throw last || new Error("사용 가능한 사진 모델을 찾지 못했어요.");
+    list.forEach(c => { if (c.meta && c.meta.keys) noteUsed(c.meta); });
     const box = $("#cands"); box.innerHTML = ""; box.hidden = false;
     candList = list; $("#candSave").hidden = false; $("#saveAllCand").textContent = `${list.length}장 모두 저장`; $("#candMsg").textContent = "";
     list.forEach((c, i) => { const wrap = document.createElement("div"); wrap.className = "cand";
       const bt = document.createElement("button"); bt.type = "button"; bt.setAttribute("aria-label", `후보 ${i+1} 고르기`); const im = document.createElement("img"); im.src = `data:${c.mime};base64,${c.b64}`; im.alt = `후보 사진 ${i+1}`; bt.appendChild(im); bt.onclick = () => pickCandidate(i, list);
       const dl = document.createElement("button"); dl.type = "button"; dl.className = "dl"; dl.textContent = "저장"; dl.setAttribute("aria-label", `후보 ${i+1} 저장`); dl.onclick = ev => { ev.stopPropagation(); saveCand(i); };
-      wrap.appendChild(bt); wrap.appendChild(dl); box.appendChild(wrap); });
+      wrap.appendChild(bt); wrap.appendChild(dl);
+      if (c.meta && c.meta.label){ const cap = document.createElement("span"); cap.className = "cap"; cap.textContent = c.meta.label; wrap.appendChild(cap); }
+      box.appendChild(wrap); });
     await pickCandidate(0, list);
     aiMsg(`후보 ${list.length}장 완성 (${used}). 레퍼런스와 가장 닮은 사진을 눌러 고른 뒤 ②를 누르세요.`, "ok");
   } catch(e){ aiMsg(netErr(e), "err"); } finally { clearInterval(timer); b.textContent = label; b.disabled = false; }
@@ -1327,7 +1437,8 @@ async function genVideo(){
   const b = $("#genVid"), b2 = $("#genVid2"); b.disabled = b2.disabled = true; let timer = 0;
   try {
     if (!aiImage){ aiMsg("먼저 ① 후보 사진을 만들거나 '내 사진·영상'에서 사진을 올려 주세요.", "err"); return; }
-    const prompt = VEO_LOCK + motionLevelText() + "Scene motion: " + $("#vidPrompt").value + (S.vary ? varyMotionText() : "") + ` Realistic physics, smooth motion, no sudden changes. ${vidAspect() === "9:16" ? "Vertical 9:16" : "Horizontal 16:9"} framing, about 8 seconds, no audio needed.`;
+    const meta = aiImage.meta; const sceneMo = (meta && meta.subj) ? `the main subject (${meta.subj}) moves naturally; ${GROUP_MOTION[meta.group] || "the environment moves gently"}. ${MOTION_SUFFIX}` : $("#vidPrompt").value;
+    const prompt = VEO_LOCK + motionLevelText() + "Scene motion: " + sceneMo + (S.vary ? varyMotionText() : "") + ` Realistic physics, smooth motion, no sudden changes. ${vidAspect() === "9:16" ? "Vertical 9:16" : "Horizontal 16:9"} framing, about 8 seconds, no audio needed.`;
     const t0 = Date.now(); const tick = () => { const sec = Math.round((Date.now() - t0) / 1000); aiMsg(`AI가 고른 사진을 그대로 움직이는 중… ${sec}초 경과 (1~3분, 창을 닫지 마세요)`); setStatus(`AI 영상 생성 중… ${sec}초`); };
     tick(); timer = setInterval(tick, 1000);
     let blob = null, used = "", last = null;
@@ -1376,13 +1487,15 @@ $("#bgFile").onchange = async e => { const f = e.target.files[0]; if (!f) return
 $("#musicFile").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { userMusic = await ac().decodeAudioData(await f.arrayBuffer()); setStatus("내 음악을 넣었어요. 영상 길이에 맞춰 앞부분이 쓰이고 끝은 서서히 줄어듭니다.", "ok"); } catch(err){ setStatus("음악 파일을 읽지 못했어요.", "err"); } };
 
 /* ---------------- 프롬프트 ---------------- */
-function buildPrompts(){ const sc = sceneOf(S.scene);
+let promptEdited = false;
+function buildPrompts(){ const sc = sceneOf(S.scene); promptEdited = false;
   const ar = {"9:16":"vertical 9:16","4:5":"vertical 4:5","1:1":"square 1:1","16:9":"horizontal 16:9"}[S.ratio];
   $("#imgPrompt").value = `${sc.img} ${sc.people ? KOREAN + " " : ""}${COMMON} Aspect ratio ${ar}.`;
   $("#vidPrompt").value = `${sc.mo}. ${sc.people ? "Keep everyone Korean and natural. " : ""}${MOTION_SUFFIX}`;
   $("#sceneDesc").textContent = sc.d + " · 음악: " + MUSIC[sc.mood];
 }
 async function copyText(el, btn){ try { await navigator.clipboard.writeText(el.value); const o = btn.textContent; btn.textContent = "복사됨 ✓"; setTimeout(() => btn.textContent = o, 1400); } catch(e){ el.focus(); el.select(); btn.textContent = "선택됨 · 길게 눌러 복사"; } }
+$("#imgPrompt").addEventListener("input", () => { promptEdited = true; });
 $("#copyImg").onclick = e => copyText($("#imgPrompt"), e.currentTarget); $("#copyVid").onclick = e => copyText($("#vidPrompt"), e.currentTarget);
 
 /* ---------------- 줄나눔 · 장면 추천 ---------------- */
@@ -1647,6 +1760,7 @@ document.querySelectorAll(".secnav a").forEach(a => a.addEventListener("click", 
 document.querySelector(".grid").addEventListener("change", e => { if ($("#loopPv").checked && !playing && !recording && !e.target.closest(".stage")) play(); });
 document.querySelector(".grid").addEventListener("click", e => { if ($("#loopPv").checked && !recording && e.target.closest(".controls button, .controls .scene, .controls .chip")) setTimeout(() => { if (!playing && $("#loopPv").checked) play(); }, 60); });
 
+$("#artMix").checked = !!S.artMix; $("#artMix").onchange = e => { S.artMix = e.target.checked; persist(); };
 $("#varyOn").checked = S.vary !== false; $("#varyOn").onchange = e => { S.vary = e.target.checked; persist(); };
 $("#reopenResult").onclick = () => { if (resultUrl) { $("#result").hidden = false; } };
 // 시작
